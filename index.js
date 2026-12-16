@@ -85,6 +85,8 @@ function loadOrCreateSessionSecret() {
   }
 }
 const SESSION_SECRET = loadOrCreateSessionSecret();
+function getWhatsAppClientId(username) { return String(username || '').trim().replace(/[^A-Za-z0-9_-]/g, '_'); }
+function getWhatsAppSessionDirectory(session) { return path.join(AUTH_DIRECTORY, `session-${session.clientId}`); }
 const BROWSER_EXECUTABLE_PATH = [
   process.env.CHROME_PATH,
   '/usr/bin/chromium-browser',
@@ -97,8 +99,14 @@ const BROWSER_EXECUTABLE_PATH = [
 ].filter(Boolean).find((executablePath) => fs.existsSync(executablePath));
 const PUPPETEER_ARGS = [
   '--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage', '--disable-gpu',
-  '--disable-background-networking', '--disable-default-apps', '--disable-sync', '--no-first-run', '--mute-audio',
+  '--no-first-run', '--no-zygote', '--disable-extensions', '--disable-background-networking',
 ];
+const CHROMIUM_SINGLETON_FILES = ['SingletonLock', 'SingletonSocket', 'SingletonCookie'];
+function removeStaleChromiumSingletonFiles(sessionDirectory) {
+  for (const filename of CHROMIUM_SINGLETON_FILES) {
+    fs.rmSync(path.join(sessionDirectory, filename), { force: true, maxRetries: 3, retryDelay: 100 });
+  }
+}
 if (PORT !== requestedPort) console.error('Invalid PORT; using 3000.');
 if (MAX_USERS !== requestedMaxUsers) console.error('Invalid MAX_USERS; using 10.');
 
@@ -323,8 +331,8 @@ class SessionManager {
     const logsDirectory = path.join(dataDirectory, 'logs');
     const diariesDirectory = path.join(dataDirectory, 'diaries');
     fs.mkdirSync(logsDirectory, { recursive: true }); fs.mkdirSync(diariesDirectory, { recursive: true });
-    const session = { username: profile.username, client: null, clientStarted: false, stopping: false, manualDisconnect: false, authFailureActive: false,
-      status: 'DISCONNECTED', errorMessage: null, qrDataUrl: null, initPromise: null, initializingPromise: null,
+    const session = { username: profile.username, clientId: getWhatsAppClientId(profile.username), client: null, clientStarted: false, stopping: false, manualDisconnect: false, authFailureActive: false,
+      status: 'DISCONNECTED', errorMessage: null, qrDataUrl: null, qrWatchdog: null, qrReceived: false, readyReceived: false, initializationId: 0, initPromise: null, initializingPromise: null,
       disconnectCleanupPromise: null, diaryPromises: new Map(), generatingContacts: new Set(), diaryErrors: new Map(),
       monthlyPromises: new Map(), generatingMonthlyContacts: new Set(), monthlyErrors: new Map(),
       reconnectAttempts: 0, reconnectTimer: null, lastDiaryRun: new Map(), lastDiaryAttemptAt: new Map(), logsDirectory, diariesDirectory };
@@ -343,22 +351,28 @@ class SessionManager {
     session.manualDisconnect = false;
     session.authFailureActive = false;
     if (session.reconnectTimer) { clearTimeout(session.reconnectTimer); session.reconnectTimer = null; }
+    const initializationId = ++session.initializationId;
     this.initializingUsers.add(profile.username.toLowerCase());
     session.initializingPromise = (async () => {
       if (session.client) { await destroyWhatsAppClient(session.client, 'Could not close stale WhatsApp client'); session.client = null; }
-      const client = new Client({ authStrategy: new LocalAuth({ clientId: profile.username, dataPath: AUTH_DIRECTORY }),
-        authTimeoutMs: 90000, qrMaxRetries: 5, puppeteer: { headless: true, executablePath: BROWSER_EXECUTABLE_PATH || undefined,
+      if (session.initializationId !== initializationId || session.manualDisconnect) return session;
+      const client = new Client({ authStrategy: new LocalAuth({ clientId: session.clientId, dataPath: AUTH_DIRECTORY }),
+        authTimeoutMs: 90000, qrMaxRetries: 5, webVersionCache: { type: 'none' }, puppeteer: { headless: true, executablePath: BROWSER_EXECUTABLE_PATH || undefined,
           timeout: 90000, protocolTimeout: 90000, args: PUPPETEER_ARGS } });
-      session.client = client; session.status = 'INITIALIZING'; session.errorMessage = null; session.qrDataUrl = null;
+      session.client = client; session.status = 'INITIALIZING'; session.errorMessage = null; session.qrDataUrl = null; session.qrReceived = false; session.readyReceived = false;
       client.on('qr', safeEventCallback('qr', async (qr) => {
         if (session.client !== client || session.manualDisconnect) return;
+        session.qrReceived = true;
+        clearTimeout(session.qrWatchdog); session.qrWatchdog = null;
         try {
-          session.qrDataUrl = await withTimeout(qrcode.toDataURL(qr, { margin: 1, width: 280 }), 10000, 'QR generation');
+          session.qrDataUrl = await withTimeout(qrcode.toDataURL(qr, { width: 320, margin: 2, color: { dark: '#000000', light: '#FFFFFF' } }), 10000, 'QR generation');
           session.status = 'QR_READY'; console.log(`QR code ready for ${profile.username}.`);
         } catch (error) { session.status = 'DISCONNECTED'; session.errorMessage = error.message; throw error; }
       }));
       client.on('ready', safeEventCallback('ready', () => {
         if (session.client !== client || session.manualDisconnect) return;
+        session.readyReceived = true;
+        clearTimeout(session.qrWatchdog); session.qrWatchdog = null;
         session.clientStarted = true; session.status = 'CONNECTED'; session.errorMessage = null; session.qrDataUrl = null;
         session.reconnectAttempts = 0; console.log(`WhatsApp connected for ${profile.username}.`);
         const onTransportFailure = safeEventCallback('puppeteer transport', async (failure) => {
@@ -372,15 +386,17 @@ class SessionManager {
         client.pupPage?.on('close', onTransportFailure);
         client.pupBrowser?.on('disconnected', onTransportFailure);
       }));
-      client.on('authenticated', safeEventCallback('authenticated', () => { if (session.client === client) session.errorMessage = null; }));
+      client.on('authenticated', safeEventCallback('authenticated', () => { if (session.client === client) { session.status = 'AUTHENTICATED'; session.errorMessage = null; } }));
       client.on('auth_failure', safeEventCallback('auth_failure', async (message) => {
         if (session.client !== client) return;
+        clearTimeout(session.qrWatchdog); session.qrWatchdog = null;
         session.authFailureActive = true;
         session.clientStarted = false; session.status = 'DISCONNECTED'; session.errorMessage = String(message || 'WhatsApp authentication failed.'); session.qrDataUrl = null;
         await this.cleanupClient(profile, session, client);
       }));
       client.on('disconnected', safeEventCallback('disconnected', async (reason) => {
         if (session.client !== client) return;
+        clearTimeout(session.qrWatchdog); session.qrWatchdog = null;
         const reasonText = String(reason || 'WhatsApp disconnected.');
         session.clientStarted = false; session.status = 'DISCONNECTED'; session.errorMessage = reasonText; session.qrDataUrl = null;
         await this.cleanupClient(profile, session, client);
@@ -391,6 +407,7 @@ class SessionManager {
         if (session.client !== client) return;
         logProcessError(`WhatsApp client error for ${profile.username}`, error);
         if (session.status !== 'CONNECTED' || session.manualDisconnect || session.stopping) return;
+        clearTimeout(session.qrWatchdog); session.qrWatchdog = null;
         session.status = 'DISCONNECTED'; session.errorMessage = error?.message || String(error);
         await this.cleanupClient(profile, session, client);
         this.scheduleReconnect(profile, session);
@@ -398,22 +415,41 @@ class SessionManager {
       session.clientStarted = true;
       console.log(`Initializing WhatsApp for ${profile.username}...`);
       session.initPromise = (async () => {
-        try { await whatsappCall('client.initialize', () => client.initialize(), 90000); }
+        try {
+          session.qrWatchdog = setTimeout(async () => {
+            if (session.initializationId !== initializationId || session.client !== client || session.qrReceived || session.readyReceived) return;
+            const timeoutError = new Error('QR timed out — tap Connect WhatsApp to retry');
+            clearTimeout(session.qrWatchdog); session.qrWatchdog = null;
+            session.status = 'DISCONNECTED'; session.errorMessage = timeoutError.message; session.qrDataUrl = null; session.clientStarted = false;
+            console.error(`[${new Date().toISOString()}] WhatsApp initialization watchdog for ${profile.username}: ${timeoutError.message}`);
+            session.initializationId += 1;
+            this.initializingUsers.delete(profile.username.toLowerCase());
+            session.initializingPromise = null; session.initPromise = null; session.stopping = true; session.client = null;
+            await destroyWhatsAppClient(client, `Timed-out WhatsApp client destroy for ${profile.username}`);
+            session.stopping = false;
+          }, 45000);
+          session.qrWatchdog.unref?.();
+          fs.mkdirSync(AUTH_DIRECTORY, { recursive: true });
+          removeStaleChromiumSingletonFiles(getWhatsAppSessionDirectory(session));
+          await whatsappCall('client.initialize', () => client.initialize(), 90000);
+        }
         catch (error) {
+          clearTimeout(session.qrWatchdog); session.qrWatchdog = null;
+          if (session.client !== client || session.initializationId !== initializationId) return;
           session.clientStarted = false; session.status = 'DISCONNECTED'; session.errorMessage = error.message || String(error);
           console.error(`Could not initialize WhatsApp for ${profile.username}:`, error.message);
           try { await this.cleanupClient(profile, session, client); } catch (cleanupError) { logProcessError('Failed WhatsApp startup cleanup', cleanupError); }
           if (session.disconnectCleanupPromise) { try { await session.disconnectCleanupPromise; } catch { /* cleanup already reported */ } }
           if (session.client === client) { session.client = null; session.stopping = false; }
           if (!session.manualDisconnect && !/LOGOUT|logged out|logout/i.test(session.errorMessage)) this.scheduleReconnect(profile, session);
-        } finally { session.initPromise = null; }
+        } finally { if (session.client === client && session.initializationId === initializationId) session.initPromise = null; }
       })();
       return session;
     })().catch((error) => {
       session.status = 'DISCONNECTED'; session.clientStarted = false; session.errorMessage = error.message || String(error);
       logProcessError(`WhatsApp startup for ${profile.username}`, error);
       return session;
-    }).finally(() => { session.initializingPromise = null; this.initializingUsers.delete(profile.username.toLowerCase()); });
+    }).finally(() => { if (session.initializationId === initializationId) { session.initializingPromise = null; this.initializingUsers.delete(profile.username.toLowerCase()); } });
     return session.initializingPromise;
   }
 
@@ -423,7 +459,7 @@ class SessionManager {
     if (!session.disconnectCleanupPromise) session.disconnectCleanupPromise = (async () => {
       await destroyWhatsAppClient(client, 'WhatsApp client destroy');
       await new Promise((resolve) => setTimeout(resolve, 1500));
-      try { fs.rmSync(path.join(AUTH_DIRECTORY, `session-${profile.username}`), { recursive: true, force: true, maxRetries: 5, retryDelay: 300 }); }
+      try { fs.rmSync(getWhatsAppSessionDirectory(session), { recursive: true, force: true, maxRetries: 5, retryDelay: 300 }); }
       catch (error) { logProcessError('WhatsApp auth cleanup', error); }
       if (session.client === client) { session.client = null; session.clientStarted = false; session.initPromise = null; session.qrDataUrl = null; }
     })().finally(() => { session.disconnectCleanupPromise = null; session.stopping = false; });
@@ -634,13 +670,17 @@ class SessionManager {
 
   status(username) {
     const session = this.sessions.get(String(username).toLowerCase());
-    return { status: session?.status || 'DISCONNECTED', errorMessage: session?.errorMessage || null, qrDataUrl: session?.qrDataUrl || null };
+    const status = session?.status || 'DISCONNECTED';
+    const state = ({ DISCONNECTED: 'disconnected', INITIALIZING: 'initializing', QR_READY: 'qr', AUTHENTICATED: 'authenticated', CONNECTED: 'ready' })[status] || 'disconnected';
+    const lastError = session?.errorMessage || null;
+    return { status, state, qrDataUrl: session?.qrDataUrl || null, lastError, errorMessage: lastError };
   }
   async disconnect(profile) {
     const key = profile.username.toLowerCase();
     const session = this.sessions.get(key);
     if (!session) return;
     session.manualDisconnect = true;
+    clearTimeout(session.qrWatchdog); session.qrWatchdog = null;
     if (session.reconnectTimer) { clearTimeout(session.reconnectTimer); session.reconnectTimer = null; }
     session.stopping = true;
     if (session.initializingPromise) { try { await session.initializingPromise; } catch { /* retry cleanup below */ } }
@@ -650,8 +690,8 @@ class SessionManager {
       await destroyWhatsAppClient(client, `Could not destroy client for ${profile.username}`);
       await new Promise((resolve) => setTimeout(resolve, 1500));
     }
-    try { fs.rmSync(path.join(AUTH_DIRECTORY, `session-${profile.username}`), { recursive: true, force: true, maxRetries: 5, retryDelay: 300 }); } catch (error) { console.warn(`Could not remove auth files for ${profile.username}:`, error.message); }
-    session.client = null; session.status = 'DISCONNECTED'; session.clientStarted = false; session.qrDataUrl = null;
+    try { fs.rmSync(getWhatsAppSessionDirectory(session), { recursive: true, force: true, maxRetries: 5, retryDelay: 300 }); } catch (error) { console.warn(`Could not remove auth files for ${profile.username}:`, error.message); }
+    session.client = null; session.status = 'DISCONNECTED'; session.clientStarted = false; session.qrDataUrl = null; session.errorMessage = null;
     session.stopping = false;
   }
   async removeContact(profile, contact) {
@@ -674,6 +714,7 @@ class SessionManager {
   async shutdownClients() {
     for (const session of this.sessions.values()) {
       session.manualDisconnect = true;
+      clearTimeout(session.qrWatchdog); session.qrWatchdog = null;
       if (session.reconnectTimer) { clearTimeout(session.reconnectTimer); session.reconnectTimer = null; }
       if (session.client) {
         await destroyWhatsAppClient(session.client, 'WhatsApp shutdown cleanup');
@@ -694,6 +735,13 @@ class SessionManager {
 const manager = new SessionManager();
 const app = express();
 app.disable('x-powered-by');
+function noStoreApiResponse(req, res, next) {
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+  res.setHeader('Pragma', 'no-cache');
+  res.setHeader('Expires', '0');
+  next();
+}
+app.use(['/api/me', '/api/whatsapp'], noStoreApiResponse);
 app.use(express.json({ limit: '16kb' }));
 app.use(express.static(path.join(__dirname, 'public')));
 
@@ -763,9 +811,16 @@ app.post('/api/auth/migrate', limitLogin, asyncHandler(async (req, res) => {
   res.json(manager.publicProfile(profile));
 }));
 app.post('/api/auth/logout', (req, res) => { res.clearCookie('diary_session', { httpOnly: true, sameSite: 'lax', secure: process.env.COOKIE_SECURE === 'true', path: '/' }); res.json({ ok: true }); });
-app.get('/api/me', requireAuth, (req, res) => res.json({ ...manager.publicProfile(req.user), whatsapp: manager.status(req.user.username) }));
-app.post('/api/whatsapp/connect', requireAuth, asyncHandler(async (req, res) => { const session = await manager.connect(req.user); res.json({ status: session.status }); }));
-app.post('/api/whatsapp/disconnect', requireAuth, asyncHandler(async (req, res) => { await manager.disconnect(req.user); res.json({ ok: true, status: 'DISCONNECTED' }); }));
+app.get('/api/me', requireAuth, (req, res) => {
+  const whatsapp = manager.status(req.user.username);
+  res.json({ ...manager.publicProfile(req.user), state: whatsapp.state, qrDataUrl: whatsapp.qrDataUrl, lastError: whatsapp.lastError, whatsapp });
+});
+app.post('/api/whatsapp/connect', requireAuth, (req, res) => {
+  manager.connect(req.user).catch((error) => logProcessError(`WhatsApp connect request for ${req.user.username}`, error));
+  const whatsapp = manager.status(req.user.username);
+  res.status(202).json({ status: whatsapp.status, state: whatsapp.state, qrDataUrl: whatsapp.qrDataUrl, lastError: whatsapp.lastError });
+});
+app.post('/api/whatsapp/disconnect', requireAuth, asyncHandler(async (req, res) => { await manager.disconnect(req.user); res.json({ ok: true, status: 'DISCONNECTED', state: 'disconnected' }); }));
 app.post('/api/contacts', requireAuth, asyncHandler(async (req, res) => {
   try { const contact = await manager.createContact(req.user, req.body || {}); res.status(201).json(contact); }
   catch (error) {
