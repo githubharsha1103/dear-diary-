@@ -1,15 +1,19 @@
 ﻿<!doctype html>
 <html lang="en">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#FAF6EE">
   <link rel="icon" type="image/png" href="/assets/logo.png">
+  <link rel="apple-touch-icon" href="/assets/logo-mobile.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Lora:wght@500;600;700&display=swap" rel="stylesheet">
   <title>Dear Diary</title>
   <style>
     :root { color-scheme:light; --ink:#3E2714; --muted:#6E5641; --line:#EADBC8; --honey:#C87D20; --honey-hover:#B06A14; --sage:#4D6B53; --sage-soft:#EEF3EE; --surface:rgba(255,253,249,.94); --bg:#FAF6EE; --danger:#a33c37; }
     * { box-sizing:border-box; } body { margin:0; min-height:100vh; background:#FAF6EE url('/assets/background.png') center center / cover no-repeat fixed; color:var(--ink); font:16px/1.5 system-ui,-apple-system,Segoe UI,sans-serif; }
-    main { width:min(100% - 32px,820px); margin:0 auto; padding:36px 0 60px; } header { margin:0 0 22px; }
+    main { width:min(100% - 32px,820px); margin:0 auto; padding:0 0 60px; }
     .eyebrow { color:var(--sage); font-size:.78rem; font-weight:750; letter-spacing:.12em; text-transform:uppercase; }
     h1 { margin:6px 0 8px; font:500 clamp(2.1rem,7vw,3.2rem)/1.1 Georgia,serif; letter-spacing:-.04em; } header p { max-width:580px; margin:0; color:var(--muted); }
     .card { margin-top:16px; padding:clamp(20px,5vw,28px); border:1px solid #EADBC8; border-radius:18px; background:rgba(255,253,249,.94); backdrop-filter:blur(6px); box-shadow:0 10px 30px rgba(92,61,30,.08); }
@@ -25,22 +29,110 @@
     .brand-lockup { text-align:center; margin-bottom:24px; } .brand-lockup .brand-mark { display:block; width:110px; height:auto; margin:0 auto 10px; mix-blend-mode:multiply; }
     .brand-lockup h1 { margin:0; font-size:2rem; } .brand-lockup p { margin:6px auto 0; color:var(--muted); font-size:.92rem; }
     .brand-mark { display:block; flex:none; }
-    .dashboard-brand { display:flex; align-items:center; gap:9px; color:var(--ink); font:600 1.15rem/1 Georgia,serif; letter-spacing:-.02em; } .dashboard-brand .brand-mark { width:40px; height:auto; mix-blend-mode:multiply; }
-    .topbar { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:12px 15px; border:1px solid #EADBC8; border-radius:13px; background:rgba(255,253,249,.94); backdrop-filter:blur(6px); box-shadow:0 10px 30px rgba(92,61,30,.08); }
-    .topbar button { min-height:38px; } .status-row { display:flex; align-items:center; gap:10px; } .dot { width:11px; height:11px; border-radius:50%; background:#a4ada6; }
+    .app-header { position:sticky; top:0; left:0; right:0; z-index:100; width:100%; height:68px; align-items:center; background:rgba(255,253,249,.90); backdrop-filter:blur(10px); -webkit-backdrop-filter:blur(10px); border-bottom:1px solid #EADBC8; box-shadow:0 2px 12px rgba(92,61,30,.06); }
+    .app-header:not([hidden]) { display:flex; }
+    .header-row { display:flex; align-items:center; justify-content:space-between; width:100%; height:100%; padding:0 32px; }
+    .header-left { display:flex; align-items:center; gap:18px; min-width:0; }
+    .dashboard-brand { display:flex; align-items:center; gap:9px; color:#3E2714; font:600 22px/1 Georgia,serif; letter-spacing:-.02em; white-space:nowrap; } .dashboard-brand .brand-mark { width:40px; height:auto; mix-blend-mode:multiply; }
+    #signedInAs { display:inline-block; padding:5px 10px; border:1px solid #EADBC8; border-radius:999px; background:var(--sage-soft); color:var(--muted); font-size:.8rem; font-weight:600; }
+    #signOut { min-height:40px; padding:8px 14px; border:1px solid #DECBB4; border-radius:10px; background:#FFFDF9; color:#3E2714; }
+    #signOut:hover { background:var(--sage-soft); }
+    .brand-title { display:inline-block; transition:opacity .16s ease,transform .16s ease; }
+    .brand-title.is-transitioning { opacity:0; transform:translateY(6px); }
+    .welcome-overlay { position:fixed; inset:0; z-index:1000; display:grid; place-items:center; padding:24px; background:rgba(250,246,238,.96); backdrop-filter:blur(12px); -webkit-backdrop-filter:blur(12px); opacity:0; transform:translateY(0); transition:opacity .3s ease,transform .3s ease; }
+    .welcome-overlay[hidden] { display:none; }
+    .welcome-overlay.is-active { opacity:1; }
+    .welcome-overlay.is-leaving { opacity:0; transform:translateY(-16px); }
+    .welcome-content { display:flex; flex-direction:column; align-items:center; width:min(100%,720px); text-align:center; }
+    .welcome-logo { width:128px; height:auto; margin-bottom:22px; mix-blend-mode:multiply; opacity:0; transform:translateY(14px) scale(.9); }
+    .welcome-eyebrow { margin:0 0 10px; color:var(--muted); font-size:.78rem; font-weight:700; letter-spacing:.2em; opacity:0; transform:translateY(10px); }
+    .welcome-title { position:relative; max-width:100%; margin:0; padding:0 0 14px; color:#3E2714; font:600 clamp(1.75rem,6vw,2.75rem)/1.18 Lora,Georgia,serif; letter-spacing:-.035em; text-wrap:balance; overflow-wrap:anywhere; background:linear-gradient(100deg,#C87D20 5%,#E5A93B 45%,#C87D20 85%); background-size:220% 100%; background-clip:text; -webkit-background-clip:text; -webkit-text-fill-color:transparent; opacity:0; transform:translateY(20px); }
+    .welcome-underline { display:block; width:min(78%,420px); height:3px; border-radius:3px; background:linear-gradient(90deg,#C87D20,#E5A93B,#C87D20); transform:scaleX(0); transform-origin:center; }
+    .welcome-overlay.is-active .welcome-logo { animation:welcomeLogoIn .72s cubic-bezier(.22,1,.36,1) .04s both; }
+    .welcome-overlay.is-active .welcome-eyebrow { animation:welcomeTextIn .48s cubic-bezier(.22,1,.36,1) .2s both; }
+    .welcome-overlay.is-active .welcome-title { animation:welcomeTextIn .64s cubic-bezier(.22,1,.36,1) .34s both,welcomeShimmer 1.8s linear .9s infinite; }
+    .welcome-overlay.is-active .welcome-underline { animation:welcomeUnderline .55s cubic-bezier(.22,1,.36,1) .72s both; }
+    @keyframes welcomeLogoIn { to { opacity:1; transform:translateY(0) scale(1); } }
+    @keyframes welcomeTextIn { to { opacity:1; transform:translateY(0); } }
+    @keyframes welcomeUnderline { to { transform:scaleX(1); } }
+    @keyframes welcomeShimmer { to { background-position:220% 0; } }
+    #dashboard { margin-top:24px; }
+    #dashboard > .card:first-child { margin-top:0; }
+    .status-row { display:flex; align-items:center; gap:10px; } .dot { width:11px; height:11px; border-radius:50%; background:#a4ada6; }
     .dot.connected { background:var(--sage); box-shadow:0 0 0 4px #4D6B5320; } .dot.qr { background:var(--honey); } #statusText { font-weight:750; }
     #qrWrap { display:none; margin:18px auto 0; text-align:center; } #qr { width:min(280px,80vw); height:auto; padding:10px; border:1px solid var(--line); border-radius:12px; background:white; }
     #qrWrap p { color:var(--muted); font-size:.9rem; } .contacts { display:grid; gap:11px; } .contact { padding:16px; border:1px solid var(--line); border-radius:13px; background:rgba(255,253,249,.78); }
     .contact-head { display:flex; justify-content:space-between; gap:10px; align-items:flex-start; } .contact h3 { margin:0; } .badge { display:inline-block; margin-top:5px; padding:3px 9px; border-radius:20px; background:var(--sage-soft); color:var(--sage); font-size:.78rem; }
     .contact p { margin:5px 0; color:var(--muted); font-size:.9rem; } footer { margin-top:20px; color:var(--muted); font-size:.82rem; }
-    @media(max-width:560px) { main{padding-top:25px}.grid{grid-template-columns:1fr}label.full{grid-column:auto}.contact-head{display:block}.topbar{align-items:flex-start} }
+    @media(max-width:768px) {
+      body { position:relative; isolation:isolate; background:#FAF6EE url('/assets/background-mobile.png') center top / cover no-repeat fixed; }
+      body::before { content:""; position:fixed; inset:0; z-index:-1; pointer-events:none; background:#FAF6EE url('/assets/background-mobile.png') center top / cover no-repeat; }
+      main { width:100%; padding:0 0 36px; }
+      .auth-card { width:calc(100% - 28px); max-width:400px; margin:28px auto; padding:24px 20px; }
+      input,select { font-size:16px; }
+      .brand-lockup .brand-picture { margin:0 auto 10px; }
+      .brand-lockup .brand-mark { width:96px; border-radius:50%; }
+      .app-header { height:58px; }
+      .header-row { padding:0 16px; }
+      .header-left { gap:0; }
+      .dashboard-brand { gap:8px; min-width:0; font-size:18px; }
+      .brand-title { max-width:calc(100vw - 160px); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+      .dashboard-brand .brand-mark { width:34px; border-radius:50%; }
+      #signedInAs { display:none; }
+      #signOut { min-height:38px; padding:8px 14px; font-size:14px; }
+      .welcome-logo { width:112px; border-radius:50%; }
+      #dashboard { margin-top:16px; }
+      #dashboard > .card { width:calc(100% - 28px); margin-left:auto; margin-right:auto; }
+      .grid { grid-template-columns:1fr; }
+      label.full { grid-column:auto; }
+      .actions { display:grid; grid-template-columns:1fr; }
+      .actions button { width:100%; min-height:44px; }
+      .time-picker { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:7px; }
+      .time-picker select { min-width:0; }
+      .contact-head { display:block; }
+      .contact-head .actions { display:grid; grid-template-columns:1fr; }
+      .contact-head .actions > button, .contact-head .actions > input { width:100%; min-height:44px; }
+      button { min-height:44px; }
+      #qrWrap { width:100%; }
+      #qr { display:block; width:100%; max-width:240px; height:auto; margin:0 auto; }
+      footer { width:calc(100% - 28px); margin:18px auto 0; }
+    }
+    @media(prefers-reduced-motion:reduce) {
+      *,*::before,*::after { scroll-behavior:auto !important; }
+      .brand-title { transition:opacity .12s linear; }
+      .brand-title.is-transitioning { transform:none; }
+      .welcome-overlay { transition:opacity .15s linear; }
+      .welcome-overlay.is-leaving { transform:none; }
+      .welcome-overlay.is-active .welcome-logo,.welcome-overlay.is-active .welcome-eyebrow,.welcome-overlay.is-active .welcome-title,.welcome-overlay.is-active .welcome-underline { animation:none; opacity:1; transform:none; }
+      .welcome-overlay.is-active .welcome-underline { transform:scaleX(1); }
+    }
   </style>
 </head>
 <body>
+  <header id="appHeader" class="app-header" hidden>
+    <div class="header-row">
+      <div class="header-left">
+        <div class="dashboard-brand">
+          <picture class="brand-picture"><source media="(max-width: 768px)" srcset="/assets/logo-mobile.png"><img class="brand-mark" src="/assets/logo.png" alt="Dear Diary"></picture>
+          <span id="brandTitle" class="brand-title">Dear Diary</span>
+        </div>
+        <span id="signedInAs"></span>
+      </div>
+      <button id="signOut" type="button">Sign Out</button>
+    </div>
+  </header>
+  <div id="welcomeOverlay" class="welcome-overlay" hidden aria-hidden="true" role="status" aria-live="polite">
+    <div class="welcome-content">
+      <picture><source media="(max-width: 768px)" srcset="/assets/logo-mobile.png"><img class="welcome-logo" src="/assets/logo.png" alt="Dear Diary honey jar"></picture>
+      <p class="welcome-eyebrow">WELCOME TO</p>
+      <h1 id="welcomeTitle" class="welcome-title"></h1>
+      <span class="welcome-underline" aria-hidden="true"></span>
+    </div>
+  </div>
   <main>
     <section id="authView" class="card auth-card">
       <div class="brand-lockup">
-        <img class="brand-mark" src="/assets/logo.png" alt="Dear Diary Logo">
+        <picture class="brand-picture"><source media="(max-width: 768px)" srcset="/assets/logo-mobile.png"><img class="brand-mark" src="/assets/logo.png" alt="Dear Diary Logo"></picture>
         <h1>Dear Diary</h1>
         <p>Private daily &amp; monthly reflections from your chats</p>
       </div>
@@ -52,13 +144,9 @@
     </section>
 
     <section id="dashboard">
-      <div class="topbar"><div class="dashboard-brand">
-        <img class="brand-mark" src="/assets/logo.png" alt="Dear Diary">
-        <span>Dear Diary</span>
-      </div><strong id="signedInAs" style="display:none"></strong><button id="signOut" class="secondary" type="button">Sign Out</button></div>
       <section class="card" aria-live="polite"><h2>WhatsApp connection</h2>
         <div class="status-row"><span class="dot" id="statusDot"></span><span id="statusText">Disconnected</span></div>
-        <div id="qrWrap"><img id="qr" alt="Your personal WhatsApp connection QR code"><p>On your phone, open WhatsApp â†’ Linked devices â†’ Link a device, then scan this code.</p></div>
+        <div id="qrWrap"><img id="qr" alt="Your personal WhatsApp connection QR code"><p>On your phone, open WhatsApp &rarr; Linked devices &rarr; Link a device, then scan this code.</p></div>
         <div class="actions"><button id="connectButton" type="button">Connect WhatsApp</button><button id="disconnectButton" class="secondary" type="button">Disconnect WhatsApp</button></div>
       </section>
       <section class="card"><h2>Add a contact</h2><form id="contactForm"><div class="grid">
@@ -74,7 +162,7 @@
   </main>
   <script>
     const $ = (id) => document.getElementById(id);
-    let authMode = 'login'; let profile = null; let pollTimer = null; let pollInFlight = false; let pollDelay = 1000;
+    let authMode = 'login'; let profile = null; let pollTimer = null; let pollInFlight = false; let pollDelay = 1000; let welcomeTimer = null; let welcomeHideTimer = null; let brandTitleTimer = null;
     for (let hour = 1; hour <= 12; hour += 1) { const option = document.createElement('option'); option.value = String(hour); option.textContent = String(hour); if (hour === 11) option.selected = true; $('diaryHour').append(option); }
     for (let minute = 0; minute < 60; minute += 1) { const option = document.createElement('option'); option.value = String(minute).padStart(2, '0'); option.textContent = option.value; if (minute === 45) option.selected = true; $('diaryMinute').append(option); }
     function selectedTimeAs24Hour() { let h = Number($('diaryHour').value) % 12; if ($('diaryPeriod').value === 'PM') h += 12; return `${String(h).padStart(2, '0')}:${$('diaryMinute').value}`; }
@@ -83,11 +171,14 @@
     async function withBusy(button, action) { if (button.disabled) return; button.disabled = true; try { return await action(); } finally { button.disabled = false; } }
     function notice(message, error = false) { $('notice').textContent = message; $('notice').classList.toggle('error', error); }
     function authNotice(message, error = false) { $('authNotice').textContent = message; $('authNotice').classList.toggle('error', error); }
-    function showAuth() { $('authView').style.display = 'block'; $('dashboard').style.display = 'none'; }
-    function showDashboard() { $('authView').style.display = 'none'; $('dashboard').style.display = 'block'; $('signedInAs').textContent = `Signed in as ${profile.username}`; }
+    function formatPossessiveDiary(username) { const clean = String(username || '').trim().toLowerCase(); if (!clean) return 'Your Diary'; const formatted = clean.replace(/(^|-)([a-z])/g, (match, separator, letter) => `${separator}${letter.toUpperCase()}`); return `${formatted}${/s$/i.test(clean) ? "' Diary" : "'s Diary"}`; }
+    function transitionBrandTitle(nextTitle) { const title = $('brandTitle'); if (brandTitleTimer) clearTimeout(brandTitleTimer); if (title.textContent === nextTitle) return; title.classList.add('is-transitioning'); brandTitleTimer = setTimeout(() => { title.textContent = nextTitle; requestAnimationFrame(() => title.classList.remove('is-transitioning')); }, 160); }
+    function showWelcome(username) { const overlay = $('welcomeOverlay'); clearTimeout(welcomeTimer); clearTimeout(welcomeHideTimer); $('welcomeTitle').textContent = formatPossessiveDiary(username); overlay.hidden = false; overlay.setAttribute('aria-hidden', 'false'); overlay.classList.remove('is-leaving', 'is-active'); void overlay.offsetWidth; requestAnimationFrame(() => overlay.classList.add('is-active')); welcomeTimer = setTimeout(() => { overlay.classList.remove('is-active'); overlay.classList.add('is-leaving'); welcomeHideTimer = setTimeout(() => { overlay.hidden = true; overlay.setAttribute('aria-hidden', 'true'); overlay.classList.remove('is-leaving'); }, 300); }, 1500); }
+    function showAuth() { transitionBrandTitle('Dear Diary'); $('appHeader').hidden = true; $('authView').style.display = 'block'; $('dashboard').style.display = 'none'; }
+    function showDashboard() { const diaryTitle = formatPossessiveDiary(profile.username); $('appHeader').hidden = false; $('authView').style.display = 'none'; $('dashboard').style.display = 'block'; $('signedInAs').textContent = `Signed in as ${profile.username}`; transitionBrandTitle(diaryTitle); }
     function setAuthMode(mode) { authMode = mode; $('authTitle').textContent = mode === 'login' ? 'Sign in' : 'Create your account'; $('authSubmit').textContent = mode === 'login' ? 'Sign In' : 'Create Account'; $('authPassword').autocomplete = mode === 'login' ? 'current-password' : 'new-password'; $('authToggle').textContent = mode === 'login' ? "Don't have an account? Create one" : 'Already have an account? Sign in'; authNotice(''); }
     $('authToggle').addEventListener('click', () => setAuthMode(authMode === 'login' ? 'register' : 'login'));
-    function renderStatus(data) { const state = data.status || 'DISCONNECTED'; $('statusText').textContent = state === 'CONNECTED' ? 'Connected' : state === 'QR_READY' ? 'Scan QR code' : state === 'INITIALIZING' ? 'Generating QR code...' : data.errorMessage ? `Disconnected â€” ${data.errorMessage}` : 'Disconnected'; $('statusDot').className = `dot ${state === 'CONNECTED' ? 'connected' : state === 'QR_READY' ? 'qr' : ''}`; $('qrWrap').style.display = state === 'QR_READY' && data.qrDataUrl ? 'block' : 'none'; if (data.qrDataUrl) $('qr').src = data.qrDataUrl; }
+    function renderStatus(data) { const state = data.status || 'DISCONNECTED'; $('statusText').textContent = state === 'CONNECTED' ? 'Connected' : state === 'QR_READY' ? 'Scan QR code' : state === 'INITIALIZING' ? 'Generating QR code...' : data.errorMessage ? `Disconnected – ${data.errorMessage}` : 'Disconnected'; $('statusDot').className = `dot ${state === 'CONNECTED' ? 'connected' : state === 'QR_READY' ? 'qr' : ''}`; $('qrWrap').style.display = state === 'QR_READY' && data.qrDataUrl ? 'block' : 'none'; if (data.qrDataUrl) $('qr').src = data.qrDataUrl; }
     function currentMonth() { const now = new Date(); return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`; }
     function renderContacts() {
       const list = $('contactsList'); list.replaceChildren(); $('emptyContacts').style.display = profile.contacts.length ? 'none' : 'block';
@@ -110,15 +201,15 @@
       }
     }
     async function refreshProfile() { profile = await request('/api/me'); showDashboard(); renderContacts(); renderStatus(profile.whatsapp); }
-    async function pollStatus() { if (!profile || !navigator.onLine || pollInFlight) return; pollInFlight = true; try { const current = await request('/api/me'); profile.contacts = current.contacts; renderStatus(current.whatsapp); pollDelay = 1000; } catch(error) { if (error.status === 401) { clearTimeout(pollTimer); profile = null; showAuth(); } else if (error.network) { clearTimeout(pollTimer); $('statusText').textContent = 'Offline â€” waiting to reconnect'; return; } else if (error.status >= 500) pollDelay = Math.min(30000, Math.max(2000, pollDelay * 2)); } finally { pollInFlight = false; if (profile && navigator.onLine) pollTimer = setTimeout(pollStatus, pollDelay); } }
+    async function pollStatus() { if (!profile || !navigator.onLine || pollInFlight) return; pollInFlight = true; try { const current = await request('/api/me'); profile.contacts = current.contacts; renderStatus(current.whatsapp); pollDelay = 1000; } catch(error) { if (error.status === 401) { clearTimeout(pollTimer); profile = null; showAuth(); } else if (error.network) { clearTimeout(pollTimer); $('statusText').textContent = 'Offline – waiting to reconnect'; return; } else if (error.status >= 500) pollDelay = Math.min(30000, Math.max(2000, pollDelay * 2)); } finally { pollInFlight = false; if (profile && navigator.onLine) pollTimer = setTimeout(pollStatus, pollDelay); } }
     function beginPolling() { clearTimeout(pollTimer); pollDelay = 1000; pollStatus(); }
-    $('authForm').addEventListener('submit', async (event) => { event.preventDefault(); $('authSubmit').disabled = true; const username = $('authUsername').value.trim(); const password = $('authPassword').value; try { try { profile = await request(`/api/auth/${authMode}`, {method:'POST', body:JSON.stringify({username, password})}); } catch(error) { let legacy = null; try { legacy = JSON.parse(localStorage.getItem('whatsappDiaryAccounts') || '{}')[username.toLowerCase()]; } catch { /* no legacy browser credential */ } if (authMode !== 'login' || !legacy?.token || !/Invalid username or password/i.test(error.message)) throw error; profile = await request('/api/auth/migrate', {method:'POST', body:JSON.stringify({username, password, legacyToken:legacy.token})}); localStorage.removeItem('whatsappDiaryAccounts'); } $('authPassword').value = ''; showDashboard(); renderContacts(); renderStatus(profile.whatsapp || {status:'DISCONNECTED'}); beginPolling(); authNotice(''); } catch(error) { authNotice(error.message, true); } finally { $('authSubmit').disabled = false; } });
+    $('authForm').addEventListener('submit', async (event) => { event.preventDefault(); $('authSubmit').disabled = true; const username = $('authUsername').value.trim(); const password = $('authPassword').value; try { try { profile = await request(`/api/auth/${authMode}`, {method:'POST', body:JSON.stringify({username, password})}); } catch(error) { let legacy = null; try { legacy = JSON.parse(localStorage.getItem('whatsappDiaryAccounts') || '{}')[username.toLowerCase()]; } catch { /* no legacy browser credential */ } if (authMode !== 'login' || !legacy?.token || !/Invalid username or password/i.test(error.message)) throw error; profile = await request('/api/auth/migrate', {method:'POST', body:JSON.stringify({username, password, legacyToken:legacy.token})}); localStorage.removeItem('whatsappDiaryAccounts'); } $('authPassword').value = ''; showDashboard(); renderContacts(); renderStatus(profile.whatsapp || {status:'DISCONNECTED'}); showWelcome(profile.username); beginPolling(); authNotice(''); } catch(error) { authNotice(error.message, true); } finally { $('authSubmit').disabled = false; } });
     $('connectButton').addEventListener('click', () => withBusy($('connectButton'), async () => { try { renderStatus({status:'INITIALIZING'}); await request('/api/whatsapp/connect', {method:'POST'}); beginPolling(); notice('WhatsApp is starting. The QR code will appear here.'); } catch(error) { notice(error.message, true); } }));
     $('disconnectButton').addEventListener('click', () => withBusy($('disconnectButton'), async () => { try { await request('/api/whatsapp/disconnect', {method:'POST'}); renderStatus({status:'DISCONNECTED'}); notice('WhatsApp disconnected. Your web account remains signed in.'); } catch(error) { notice(error.message, true); } }));
     $('contactForm').addEventListener('submit', async (event) => { event.preventDefault(); $('addContactButton').disabled = true; try { const contact = await request('/api/contacts', {method:'POST', body:JSON.stringify({phoneNumber:$('phoneNumber').value,contactName:$('contactName').value,relationship:$('relationship').value,diaryTime:selectedTimeAs24Hour()})}); profile.contacts.push(contact); renderContacts(); event.target.reset(); $('diaryHour').value='11'; $('diaryMinute').value='45'; $('diaryPeriod').value='PM'; $('relationship').value='Friend'; notice('Contact added.'); } catch(error) { notice(error.message, true); } finally { $('addContactButton').disabled = false; } });
     $('signOut').addEventListener('click', () => withBusy($('signOut'), async () => { let message = 'Signed out. Your WhatsApp connection remains active.'; try { await request('/api/auth/logout', {method:'POST'}); } catch(error) { message = `${error.message} The browser session was cleared locally.`; } finally { clearTimeout(pollTimer); profile = null; showAuth(); authNotice(message); } }));
     $('deleteAccount').addEventListener('click', () => withBusy($('deleteAccount'), async () => { if (!confirm('Your account has been disconnected and permanently deleted. Continue?')) return; try { const result = await request('/api/account', {method:'DELETE'}); clearTimeout(pollTimer); profile = null; showAuth(); authNotice(result.message || 'Your account has been disconnected and permanently deleted.'); } catch(error) { notice(error.message, true); } }));
-    window.addEventListener('offline', () => { clearTimeout(pollTimer); if (profile) $('statusText').textContent = 'Offline â€” waiting to reconnect'; });
+    window.addEventListener('offline', () => { clearTimeout(pollTimer); if (profile) $('statusText').textContent = 'Offline – waiting to reconnect'; });
     window.addEventListener('online', () => { if (profile) beginPolling(); });
     request('/api/config').then((data) => { $('timezone').textContent = data.timezone || 'Asia/Kolkata'; }).catch(() => { $('timezone').textContent = 'Asia/Kolkata'; });
     refreshProfile().then(() => beginPolling()).catch(() => showAuth());

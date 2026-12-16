@@ -58,7 +58,10 @@ const requestedMaxUsers = Number.parseInt(process.env.MAX_USERS || '10', 10);
 const MAX_USERS = Number.isInteger(requestedMaxUsers) && requestedMaxUsers >= 1 ? requestedMaxUsers : 10;
 const TIMEZONE = process.env.TIMEZONE || 'Asia/Kolkata';
 const USERS_FILE = path.join(__dirname, 'users.json');
-const AUTH_DIRECTORY = process.env.WWEBJS_AUTH_DIR || path.join(os.tmpdir(), 'whatsapp-diary-auth');
+const DEFAULT_AUTH_DIRECTORY = process.platform === 'linux'
+  ? path.join(__dirname, '.wwebjs_auth')
+  : path.join(os.tmpdir(), 'whatsapp-diary-auth');
+const AUTH_DIRECTORY = process.env.WWEBJS_AUTH_DIR || DEFAULT_AUTH_DIRECTORY;
 const DATA_DIRECTORY = path.join(__dirname, 'data');
 function loadOrCreateSessionSecret() {
   const configured = (process.env.SESSION_SECRET || '').trim();
@@ -83,10 +86,15 @@ function loadOrCreateSessionSecret() {
 }
 const SESSION_SECRET = loadOrCreateSessionSecret();
 const BROWSER_EXECUTABLE_PATH = [
+  process.env.CHROME_PATH,
+  '/usr/bin/chromium-browser',
+  '/usr/bin/chromium',
+  '/usr/bin/google-chrome',
+  '/usr/bin/google-chrome-stable',
   'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
   'C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe',
   'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe',
-].find((executablePath) => fs.existsSync(executablePath));
+].filter(Boolean).find((executablePath) => fs.existsSync(executablePath));
 const PUPPETEER_ARGS = [
   '--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage', '--disable-gpu',
   '--disable-background-networking', '--disable-default-apps', '--disable-sync', '--no-first-run', '--mute-audio',
@@ -698,7 +706,7 @@ function requireAuth(req, res, next) {
 }
 function issueSession(res, username) {
   const expiresAt = Date.now() + 7 * 24 * 60 * 60 * 1000;
-  res.cookie('diary_session', signSession(username, expiresAt), { httpOnly: true, sameSite: 'lax', secure: process.env.NODE_ENV === 'production', path: '/', maxAge: 7 * 24 * 60 * 60 * 1000 });
+  res.cookie('diary_session', signSession(username, expiresAt), { httpOnly: true, sameSite: 'lax', secure: process.env.COOKIE_SECURE === 'true', path: '/', maxAge: 7 * 24 * 60 * 60 * 1000 });
 }
 function asyncHandler(handler) { return (req, res, next) => Promise.resolve().then(() => handler(req, res, next)).catch(next); }
 const authRateWindows = new Map();
@@ -754,7 +762,7 @@ app.post('/api/auth/migrate', limitLogin, asyncHandler(async (req, res) => {
   issueSession(res, profile.username);
   res.json(manager.publicProfile(profile));
 }));
-app.post('/api/auth/logout', (req, res) => { res.clearCookie('diary_session', { httpOnly: true, sameSite: 'lax', secure: process.env.NODE_ENV === 'production', path: '/' }); res.json({ ok: true }); });
+app.post('/api/auth/logout', (req, res) => { res.clearCookie('diary_session', { httpOnly: true, sameSite: 'lax', secure: process.env.COOKIE_SECURE === 'true', path: '/' }); res.json({ ok: true }); });
 app.get('/api/me', requireAuth, (req, res) => res.json({ ...manager.publicProfile(req.user), whatsapp: manager.status(req.user.username) }));
 app.post('/api/whatsapp/connect', requireAuth, asyncHandler(async (req, res) => { const session = await manager.connect(req.user); res.json({ status: session.status }); }));
 app.post('/api/whatsapp/disconnect', requireAuth, asyncHandler(async (req, res) => { await manager.disconnect(req.user); res.json({ ok: true, status: 'DISCONNECTED' }); }));
@@ -792,7 +800,7 @@ app.post('/api/contacts/:contactId/monthly', requireAuth, asyncHandler(async (re
 app.delete('/api/account', requireAuth, asyncHandler(async (req, res) => {
   const username = req.user.username;
   await manager.deleteUser(req.user);
-  res.clearCookie('diary_session', { httpOnly: true, sameSite: 'lax', secure: process.env.NODE_ENV === 'production', path: '/' });
+  res.clearCookie('diary_session', { httpOnly: true, sameSite: 'lax', secure: process.env.COOKIE_SECURE === 'true', path: '/' });
   res.json({ ok: true, message: 'Your account has been disconnected and permanently deleted.' });
 }));
 app.use((error, req, res, next) => {
