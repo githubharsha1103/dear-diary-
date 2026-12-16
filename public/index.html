@@ -1,0 +1,128 @@
+﻿<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#FAF6EE">
+  <link rel="icon" type="image/png" href="/assets/logo.png">
+  <title>Dear Diary</title>
+  <style>
+    :root { color-scheme:light; --ink:#3E2714; --muted:#6E5641; --line:#EADBC8; --honey:#C87D20; --honey-hover:#B06A14; --sage:#4D6B53; --sage-soft:#EEF3EE; --surface:rgba(255,253,249,.94); --bg:#FAF6EE; --danger:#a33c37; }
+    * { box-sizing:border-box; } body { margin:0; min-height:100vh; background:#FAF6EE url('/assets/background.png') center center / cover no-repeat fixed; color:var(--ink); font:16px/1.5 system-ui,-apple-system,Segoe UI,sans-serif; }
+    main { width:min(100% - 32px,820px); margin:0 auto; padding:36px 0 60px; } header { margin:0 0 22px; }
+    .eyebrow { color:var(--sage); font-size:.78rem; font-weight:750; letter-spacing:.12em; text-transform:uppercase; }
+    h1 { margin:6px 0 8px; font:500 clamp(2.1rem,7vw,3.2rem)/1.1 Georgia,serif; letter-spacing:-.04em; } header p { max-width:580px; margin:0; color:var(--muted); }
+    .card { margin-top:16px; padding:clamp(20px,5vw,28px); border:1px solid #EADBC8; border-radius:18px; background:rgba(255,253,249,.94); backdrop-filter:blur(6px); box-shadow:0 10px 30px rgba(92,61,30,.08); }
+    h2 { margin:0 0 16px; font-size:1.15rem; } .grid { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+    label { display:grid; gap:6px; color:#5C4632; font-size:.9rem; font-weight:650; } label.full { grid-column:1/-1; }
+    input,select { width:100%; min-height:44px; padding:9px 11px; border:1px solid #DCCAB4; border-radius:9px; background:#FFFEFC; color:var(--ink); font:inherit; }
+    input:focus,select:focus { outline:3px solid #C87D2033; border-color:var(--honey); } small,.hint { color:var(--muted); font-size:.82rem; font-weight:400; }
+    .time-picker { display:flex; gap:7px; } .time-picker select { flex:1; min-width:0; }
+    .actions { display:flex; flex-wrap:wrap; gap:9px; margin-top:16px; } button { min-height:42px; padding:9px 15px; border:0; border-radius:9px; background:var(--honey); color:white; font:inherit; font-weight:700; cursor:pointer; }
+    button:hover { background:var(--honey-hover); } button:disabled { opacity:.6; cursor:wait; } button.secondary { border:1px solid var(--line); background:#FFFEFC; color:var(--ink); } button.secondary:hover { background:var(--sage-soft); } button.danger { background:#fff2f0; color:var(--danger); }
+    #notice { min-height:24px; margin:12px 0 0; color:var(--muted); } #notice.error { color:var(--danger); }
+    #authView,#dashboard { display:none; } #authView { max-width:400px; margin:60px auto 0; } #authView .grid { grid-template-columns:1fr; } #authView .actions button { width:100%; } #authToggle { display:block; margin:14px auto 0; padding:4px; min-height:auto; background:transparent; color:var(--honey); font-weight:600; } #authToggle:hover { color:var(--honey-hover); background:transparent; }
+    .brand-lockup { text-align:center; margin-bottom:24px; } .brand-lockup .brand-mark { display:block; width:110px; height:auto; margin:0 auto 10px; mix-blend-mode:multiply; }
+    .brand-lockup h1 { margin:0; font-size:2rem; } .brand-lockup p { margin:6px auto 0; color:var(--muted); font-size:.92rem; }
+    .brand-mark { display:block; flex:none; }
+    .dashboard-brand { display:flex; align-items:center; gap:9px; color:var(--ink); font:600 1.15rem/1 Georgia,serif; letter-spacing:-.02em; } .dashboard-brand .brand-mark { width:40px; height:auto; mix-blend-mode:multiply; }
+    .topbar { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:12px 15px; border:1px solid #EADBC8; border-radius:13px; background:rgba(255,253,249,.94); backdrop-filter:blur(6px); box-shadow:0 10px 30px rgba(92,61,30,.08); }
+    .topbar button { min-height:38px; } .status-row { display:flex; align-items:center; gap:10px; } .dot { width:11px; height:11px; border-radius:50%; background:#a4ada6; }
+    .dot.connected { background:var(--sage); box-shadow:0 0 0 4px #4D6B5320; } .dot.qr { background:var(--honey); } #statusText { font-weight:750; }
+    #qrWrap { display:none; margin:18px auto 0; text-align:center; } #qr { width:min(280px,80vw); height:auto; padding:10px; border:1px solid var(--line); border-radius:12px; background:white; }
+    #qrWrap p { color:var(--muted); font-size:.9rem; } .contacts { display:grid; gap:11px; } .contact { padding:16px; border:1px solid var(--line); border-radius:13px; background:rgba(255,253,249,.78); }
+    .contact-head { display:flex; justify-content:space-between; gap:10px; align-items:flex-start; } .contact h3 { margin:0; } .badge { display:inline-block; margin-top:5px; padding:3px 9px; border-radius:20px; background:var(--sage-soft); color:var(--sage); font-size:.78rem; }
+    .contact p { margin:5px 0; color:var(--muted); font-size:.9rem; } footer { margin-top:20px; color:var(--muted); font-size:.82rem; }
+    @media(max-width:560px) { main{padding-top:25px}.grid{grid-template-columns:1fr}label.full{grid-column:auto}.contact-head{display:block}.topbar{align-items:flex-start} }
+  </style>
+</head>
+<body>
+  <main>
+    <section id="authView" class="card auth-card">
+      <div class="brand-lockup">
+        <img class="brand-mark" src="/assets/logo.png" alt="Dear Diary Logo">
+        <h1>Dear Diary</h1>
+        <p>Private daily &amp; monthly reflections from your chats</p>
+      </div>
+      <h2 id="authTitle">Sign in</h2>
+      <form id="authForm"><div class="grid">
+        <label>Username<input id="authUsername" required minlength="1" maxlength="32" pattern="[A-Za-z0-9]+([A-Za-z0-9-]*[A-Za-z0-9])?" autocomplete="username" placeholder="your-name"></label>
+        <label>Password<input id="authPassword" type="password" required minlength="6" maxlength="256" autocomplete="current-password" placeholder="At least 6 characters"></label>
+      </div><div class="actions"><button id="authSubmit" type="submit">Sign In</button></div><button id="authToggle" type="button">Don't have an account? Create one</button><p id="authNotice" role="status" aria-live="polite"></p></form>
+    </section>
+
+    <section id="dashboard">
+      <div class="topbar"><div class="dashboard-brand">
+        <img class="brand-mark" src="/assets/logo.png" alt="Dear Diary">
+        <span>Dear Diary</span>
+      </div><strong id="signedInAs" style="display:none"></strong><button id="signOut" class="secondary" type="button">Sign Out</button></div>
+      <section class="card" aria-live="polite"><h2>WhatsApp connection</h2>
+        <div class="status-row"><span class="dot" id="statusDot"></span><span id="statusText">Disconnected</span></div>
+        <div id="qrWrap"><img id="qr" alt="Your personal WhatsApp connection QR code"><p>On your phone, open WhatsApp â†’ Linked devices â†’ Link a device, then scan this code.</p></div>
+        <div class="actions"><button id="connectButton" type="button">Connect WhatsApp</button><button id="disconnectButton" class="secondary" type="button">Disconnect WhatsApp</button></div>
+      </section>
+      <section class="card"><h2>Add a contact</h2><form id="contactForm"><div class="grid">
+        <label>Contact phone number<input id="phoneNumber" required inputmode="numeric" pattern="[0-9+() -]{6,25}" placeholder="919876543210"><small>Country code plus number.</small></label>
+        <label>Contact display name<input id="contactName" required maxlength="60" placeholder="Friend"></label>
+        <label>Relationship<select id="relationship"><option>Partner</option><option selected>Friend</option><option>Parent</option><option>Sibling</option><option>Mentor</option></select></label>
+        <label>Daily diary time<div class="time-picker"><select id="diaryHour" aria-label="Hour"></select><select id="diaryMinute" aria-label="Minute"></select><select id="diaryPeriod" aria-label="AM or PM"><option>AM</option><option selected>PM</option></select></div><small>Server timezone: <span id="timezone"></span>.</small></label>
+      </div><div class="actions"><button id="addContactButton" type="submit">Add Contact</button></div></form><p id="notice" role="status" aria-live="polite"></p></section>
+      <section class="card"><h2>Tracked contacts</h2><div id="contactsList" class="contacts"></div><p id="emptyContacts" class="hint">No contacts yet. Add one above to start tracking a conversation.</p></section>
+      <section class="card"><h2>Account</h2><p class="hint">Remove your account and permanently delete its local logs and diaries.</p><button id="deleteAccount" class="danger" type="button">Delete account</button></section>
+    </section>
+    <footer>Your conversations remain private and end-to-end encrypted on WhatsApp. Diaries are generated strictly for your personal Message Yourself chat and are never shared.</footer>
+  </main>
+  <script>
+    const $ = (id) => document.getElementById(id);
+    let authMode = 'login'; let profile = null; let pollTimer = null; let pollInFlight = false; let pollDelay = 1000;
+    for (let hour = 1; hour <= 12; hour += 1) { const option = document.createElement('option'); option.value = String(hour); option.textContent = String(hour); if (hour === 11) option.selected = true; $('diaryHour').append(option); }
+    for (let minute = 0; minute < 60; minute += 1) { const option = document.createElement('option'); option.value = String(minute).padStart(2, '0'); option.textContent = option.value; if (minute === 45) option.selected = true; $('diaryMinute').append(option); }
+    function selectedTimeAs24Hour() { let h = Number($('diaryHour').value) % 12; if ($('diaryPeriod').value === 'PM') h += 12; return `${String(h).padStart(2, '0')}:${$('diaryMinute').value}`; }
+    function timeAs12Hour(value) { const [hh, mm] = value.split(':').map(Number); return `${hh % 12 || 12}:${String(mm).padStart(2, '0')} ${hh >= 12 ? 'PM' : 'AM'}`; }
+    async function request(url, options = {}, timeoutMs = 15000) { const controller = new AbortController(); const timeout = setTimeout(() => controller.abort(), timeoutMs); try { const response = await fetch(url, { credentials:'same-origin', ...options, signal:controller.signal, headers:{ ...(options.body ? {'Content-Type':'application/json'} : {}), ...(options.headers || {}) } }); let data = {}; try { data = await response.json(); } catch(error) { if (controller.signal.aborted) throw error; } if (!response.ok) { const requestError = new Error(data.error || `Request failed (${response.status}).`); requestError.status = response.status; throw requestError; } return data; } catch(error) { if (Number.isInteger(error.status)) throw error; const networkError = new Error(!navigator.onLine ? 'You appear to be offline. Reconnect to continue.' : 'The server could not be reached or timed out. Check your connection and try again.'); networkError.network = true; throw networkError; } finally { clearTimeout(timeout); } }
+    async function withBusy(button, action) { if (button.disabled) return; button.disabled = true; try { return await action(); } finally { button.disabled = false; } }
+    function notice(message, error = false) { $('notice').textContent = message; $('notice').classList.toggle('error', error); }
+    function authNotice(message, error = false) { $('authNotice').textContent = message; $('authNotice').classList.toggle('error', error); }
+    function showAuth() { $('authView').style.display = 'block'; $('dashboard').style.display = 'none'; }
+    function showDashboard() { $('authView').style.display = 'none'; $('dashboard').style.display = 'block'; $('signedInAs').textContent = `Signed in as ${profile.username}`; }
+    function setAuthMode(mode) { authMode = mode; $('authTitle').textContent = mode === 'login' ? 'Sign in' : 'Create your account'; $('authSubmit').textContent = mode === 'login' ? 'Sign In' : 'Create Account'; $('authPassword').autocomplete = mode === 'login' ? 'current-password' : 'new-password'; $('authToggle').textContent = mode === 'login' ? "Don't have an account? Create one" : 'Already have an account? Sign in'; authNotice(''); }
+    $('authToggle').addEventListener('click', () => setAuthMode(authMode === 'login' ? 'register' : 'login'));
+    function renderStatus(data) { const state = data.status || 'DISCONNECTED'; $('statusText').textContent = state === 'CONNECTED' ? 'Connected' : state === 'QR_READY' ? 'Scan QR code' : state === 'INITIALIZING' ? 'Generating QR code...' : data.errorMessage ? `Disconnected â€” ${data.errorMessage}` : 'Disconnected'; $('statusDot').className = `dot ${state === 'CONNECTED' ? 'connected' : state === 'QR_READY' ? 'qr' : ''}`; $('qrWrap').style.display = state === 'QR_READY' && data.qrDataUrl ? 'block' : 'none'; if (data.qrDataUrl) $('qr').src = data.qrDataUrl; }
+    function currentMonth() { const now = new Date(); return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`; }
+    function renderContacts() {
+      const list = $('contactsList'); list.replaceChildren(); $('emptyContacts').style.display = profile.contacts.length ? 'none' : 'block';
+      for (const contact of profile.contacts) {
+        const card = document.createElement('article'); card.className = 'contact';
+        const head = document.createElement('div'); head.className = 'contact-head';
+        const details = document.createElement('div'); const title = document.createElement('h3'); title.textContent = contact.contactName;
+        const badge = document.createElement('span'); badge.className = 'badge'; badge.textContent = contact.relationship;
+        const number = document.createElement('p'); number.textContent = contact.phoneNumber;
+        const time = document.createElement('p'); time.textContent = `Daily diary: ${timeAs12Hour(contact.diaryTime)}`; details.append(title, badge, number, time);
+        const actions = document.createElement('div'); actions.className = 'actions';
+        const trigger = document.createElement('button'); trigger.type = 'button'; trigger.className = 'secondary'; trigger.textContent = 'Generate Diary Now';
+        trigger.addEventListener('click', () => withBusy(trigger, async () => { try { await request(`/api/contacts/${contact.id}/trigger`, {method:'POST'}); notice('Diary request complete. Check your Message Yourself chat.'); } catch(error) { notice(error.message, true); } }));
+        const month = document.createElement('input'); month.type = 'month'; month.value = currentMonth(); month.setAttribute('aria-label', `Month for ${contact.contactName} monthly diary`); month.style.width = 'auto';
+        const monthly = document.createElement('button'); monthly.type = 'button'; monthly.className = 'secondary'; monthly.textContent = 'Generate Monthly Diary';
+        monthly.addEventListener('click', () => withBusy(monthly, async () => { try { await request(`/api/contacts/${contact.id}/monthly`, {method:'POST', body:JSON.stringify({yearMonth:month.value})}, 90000); notice('Monthly diary sent. Check your Message Yourself chat.'); } catch(error) { notice(error.message, true); } }));
+        const remove = document.createElement('button'); remove.type = 'button'; remove.className = 'danger'; remove.textContent = 'Remove Contact';
+        remove.addEventListener('click', () => withBusy(remove, async () => { if (!confirm(`Remove ${contact.contactName} and delete its local logs and diaries?`)) return; try { await request(`/api/contacts/${contact.id}`, {method:'DELETE'}); profile.contacts = profile.contacts.filter((item) => item.id !== contact.id); renderContacts(); notice('Contact removed.'); } catch(error) { notice(error.message, true); } }));
+        actions.append(trigger, month, monthly, remove); head.append(details, actions); card.append(head); list.append(card);
+      }
+    }
+    async function refreshProfile() { profile = await request('/api/me'); showDashboard(); renderContacts(); renderStatus(profile.whatsapp); }
+    async function pollStatus() { if (!profile || !navigator.onLine || pollInFlight) return; pollInFlight = true; try { const current = await request('/api/me'); profile.contacts = current.contacts; renderStatus(current.whatsapp); pollDelay = 1000; } catch(error) { if (error.status === 401) { clearTimeout(pollTimer); profile = null; showAuth(); } else if (error.network) { clearTimeout(pollTimer); $('statusText').textContent = 'Offline â€” waiting to reconnect'; return; } else if (error.status >= 500) pollDelay = Math.min(30000, Math.max(2000, pollDelay * 2)); } finally { pollInFlight = false; if (profile && navigator.onLine) pollTimer = setTimeout(pollStatus, pollDelay); } }
+    function beginPolling() { clearTimeout(pollTimer); pollDelay = 1000; pollStatus(); }
+    $('authForm').addEventListener('submit', async (event) => { event.preventDefault(); $('authSubmit').disabled = true; const username = $('authUsername').value.trim(); const password = $('authPassword').value; try { try { profile = await request(`/api/auth/${authMode}`, {method:'POST', body:JSON.stringify({username, password})}); } catch(error) { let legacy = null; try { legacy = JSON.parse(localStorage.getItem('whatsappDiaryAccounts') || '{}')[username.toLowerCase()]; } catch { /* no legacy browser credential */ } if (authMode !== 'login' || !legacy?.token || !/Invalid username or password/i.test(error.message)) throw error; profile = await request('/api/auth/migrate', {method:'POST', body:JSON.stringify({username, password, legacyToken:legacy.token})}); localStorage.removeItem('whatsappDiaryAccounts'); } $('authPassword').value = ''; showDashboard(); renderContacts(); renderStatus(profile.whatsapp || {status:'DISCONNECTED'}); beginPolling(); authNotice(''); } catch(error) { authNotice(error.message, true); } finally { $('authSubmit').disabled = false; } });
+    $('connectButton').addEventListener('click', () => withBusy($('connectButton'), async () => { try { renderStatus({status:'INITIALIZING'}); await request('/api/whatsapp/connect', {method:'POST'}); beginPolling(); notice('WhatsApp is starting. The QR code will appear here.'); } catch(error) { notice(error.message, true); } }));
+    $('disconnectButton').addEventListener('click', () => withBusy($('disconnectButton'), async () => { try { await request('/api/whatsapp/disconnect', {method:'POST'}); renderStatus({status:'DISCONNECTED'}); notice('WhatsApp disconnected. Your web account remains signed in.'); } catch(error) { notice(error.message, true); } }));
+    $('contactForm').addEventListener('submit', async (event) => { event.preventDefault(); $('addContactButton').disabled = true; try { const contact = await request('/api/contacts', {method:'POST', body:JSON.stringify({phoneNumber:$('phoneNumber').value,contactName:$('contactName').value,relationship:$('relationship').value,diaryTime:selectedTimeAs24Hour()})}); profile.contacts.push(contact); renderContacts(); event.target.reset(); $('diaryHour').value='11'; $('diaryMinute').value='45'; $('diaryPeriod').value='PM'; $('relationship').value='Friend'; notice('Contact added.'); } catch(error) { notice(error.message, true); } finally { $('addContactButton').disabled = false; } });
+    $('signOut').addEventListener('click', () => withBusy($('signOut'), async () => { let message = 'Signed out. Your WhatsApp connection remains active.'; try { await request('/api/auth/logout', {method:'POST'}); } catch(error) { message = `${error.message} The browser session was cleared locally.`; } finally { clearTimeout(pollTimer); profile = null; showAuth(); authNotice(message); } }));
+    $('deleteAccount').addEventListener('click', () => withBusy($('deleteAccount'), async () => { if (!confirm('Your account has been disconnected and permanently deleted. Continue?')) return; try { const result = await request('/api/account', {method:'DELETE'}); clearTimeout(pollTimer); profile = null; showAuth(); authNotice(result.message || 'Your account has been disconnected and permanently deleted.'); } catch(error) { notice(error.message, true); } }));
+    window.addEventListener('offline', () => { clearTimeout(pollTimer); if (profile) $('statusText').textContent = 'Offline â€” waiting to reconnect'; });
+    window.addEventListener('online', () => { if (profile) beginPolling(); });
+    request('/api/config').then((data) => { $('timezone').textContent = data.timezone || 'Asia/Kolkata'; }).catch(() => { $('timezone').textContent = 'Asia/Kolkata'; });
+    refreshProfile().then(() => beginPolling()).catch(() => showAuth());
+  </script>
+</body>
+</html>
+
